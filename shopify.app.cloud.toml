@@ -1,0 +1,50 @@
+# Cloud / production deploy config (public HTTPS host required).
+# Usage:
+#   npx shopify app deploy --config shopify.app.cloud.toml
+#   # or: npm run deploy:cloud
+
+client_id = "88a74b0aa3bb698f2875457668adc0de"
+name = "Smart Bundle"
+application_url = "https://example.com"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = true
+include_config_on_deploy = true
+
+[webhooks]
+api_version = "2025-01"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/uninstalled" ]
+  uri = "/webhooks/app/uninstalled"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/scopes_update" ]
+  uri = "/webhooks/app/scopes_update"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app_subscriptions/update" ]
+  uri = "/webhooks/app/subscriptions_update"
+
+  # Mandatory App Store compliance webhooks (HMAC verified in route)
+  [[webhooks.subscriptions]]
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+  uri = "/webhooks/compliance"
+
+[access_scopes]
+scopes = "read_products,write_products,read_discounts,write_discounts"
+optional_scopes = []
+use_legacy_install_flow = false
+
+[auth]
+redirect_urls = [
+  "https://example.com/auth/callback",
+  "https://example.com/auth/shopify/callback",
+  "https://example.com/api/auth/callback"
+]
+
+[app_proxy]
+url = "https://example.com/api/proxy"
+subpath = "smart-bundle"
+prefix = "apps"

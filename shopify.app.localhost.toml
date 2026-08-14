@@ -1,0 +1,28 @@
+# Optional: pure HTTPS localhost (no Cloudflare tunnel).
+# Webhooks are omitted — Shopify never accepts localhost webhook URIs.
+#
+# Usage: npm run dev:localhost
+
+client_id = "88a74b0aa3bb698f2875457668adc0de"
+name = "Smart Bundle"
+application_url = "https://example.com"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = true
+include_config_on_deploy = false
+
+[webhooks]
+api_version = "2025-01"
+
+[access_scopes]
+scopes = "read_products,write_products,read_discounts,write_discounts"
+optional_scopes = []
+use_legacy_install_flow = false
+
+[auth]
+redirect_urls = [
+  "https://example.com/auth/callback",
+  "https://example.com/auth/shopify/callback",
+  "https://example.com/api/auth/callback"
+]

@@ -1,0 +1,9 @@
+name = "remix"
+roles = ["frontend", "backend"]
+webhooks_path = "/webhooks/app/uninstalled"
+
+[commands]
+# Never hard-fail predev — Windows often locks Prisma query engine DLL while Node is running.
+predev = "node ./scripts/prisma-safe-generate.mjs"
+# Do not run migrate deploy on every boot (already managed via `npx prisma migrate deploy` / setup).
+dev = "npm exec remix vite:dev"

@@ -1,0 +1,13 @@
+# Theme Check — theme app extension
+# Main widget JS is loaded via a tiny boot file (under Shopify's 10KB schema limit).
+# Full smart-bundle.js / .css live as companion assets injected or loaded by boot.
+
+AssetSizeAppBlockJavaScript:
+  enabled: true
+  severity: error
+  threshold_in_bytes: 10000
+
+AssetSizeAppBlockCSS:
+  enabled: true
+  severity: error
+  threshold_in_bytes: 10000

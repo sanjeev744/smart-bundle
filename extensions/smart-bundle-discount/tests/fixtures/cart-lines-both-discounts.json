@@ -1,0 +1,76 @@
+{
+  "payload": {
+    "export": "cart-lines-discounts-generate-run",
+    "target": "cart.lines.discounts.generate.run",
+    "input": {
+      "cart": {
+        "lines": [
+          {
+            "id": "gid://shopify/CartLine/0",
+            "quantity": 1,
+            "cost": {
+              "subtotalAmount": {
+                "amount": "40.0"
+              }
+            },
+            "bundleId": { "value": "bundle-1" },
+            "discountType": { "value": "fixed" },
+            "discountValue": { "value": "10" },
+            "minProducts": { "value": "2" },
+            "maxAmount": { "value": null },
+            "bundleTitle": { "value": "Duo Bundle" }
+          },
+          {
+            "id": "gid://shopify/CartLine/1",
+            "quantity": 1,
+            "cost": {
+              "subtotalAmount": {
+                "amount": "60.0"
+              }
+            },
+            "bundleId": { "value": "bundle-1" },
+            "discountType": { "value": "fixed" },
+            "discountValue": { "value": "10" },
+            "minProducts": { "value": "2" },
+            "maxAmount": { "value": null },
+            "bundleTitle": { "value": "Duo Bundle" }
+          }
+        ]
+      },
+      "discount": {
+        "discountClasses": ["PRODUCT", "ORDER", "SHIPPING"]
+      }
+    },
+    "output": {
+      "operations": [
+        {
+          "productDiscountsAdd": {
+            "candidates": [
+              {
+                "message": "Duo Bundle: Save $10",
+                "targets": [
+                  {
+                    "cartLine": {
+                      "id": "gid://shopify/CartLine/0"
+                    }
+                  },
+                  {
+                    "cartLine": {
+                      "id": "gid://shopify/CartLine/1"
+                    }
+                  }
+                ],
+                "value": {
+                  "fixedAmount": {
+                    "amount": "10.00"
+                  }
+                }
+              }
+            ],
+            "selectionStrategy": "ALL"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,41 @@
+# Smart Bundle – used by `shopify app dev`
+# No webhook subscriptions here: Shopify rejects localhost webhook URIs
+# (Invalid value: "https://localhost:.../webhooks/..."), which breaks app-preview.
+# For production webhooks + app proxy, deploy with:
+#   npm run deploy:cloud
+#   (uses shopify.app.cloud.toml)
+
+client_id = "88a74b0aa3bb698f2875457668adc0de"
+name = "Smart Bundle"
+application_url = "https://example.com"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = true
+# Push webhooks (incl. mandatory compliance) when running shopify app deploy
+include_config_on_deploy = true
+# Default store used by `shopify app dev`. To install/preview on another store:
+#   npx shopify app dev --store=other-store.myshopify.com
+# or reset store selection:
+#   npx shopify app dev --reset
+
+[webhooks]
+api_version = "2025-01"
+
+  # Mandatory App Store compliance webhooks (registered on deploy with a public HTTPS URL).
+  # Do not register other HTTPS webhooks against localhost — Shopify rejects those URIs.
+  [[webhooks.subscriptions]]
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+  uri = "/webhooks/compliance"
+
+[access_scopes]
+scopes = "read_products,write_products,read_discounts,write_discounts"
+optional_scopes = []
+use_legacy_install_flow = false
+
+[auth]
+redirect_urls = [
+  "https://example.com/auth/callback",
+  "https://example.com/auth/shopify/callback",
+  "https://example.com/api/auth/callback"
+]

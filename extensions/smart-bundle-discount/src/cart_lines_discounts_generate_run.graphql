@@ -1,0 +1,34 @@
+query CartInput {
+  cart {
+    lines {
+      id
+      quantity
+      cost {
+        subtotalAmount {
+          amount
+        }
+      }
+      bundleId: attribute(key: "_sb_bundle_id") {
+        value
+      }
+      discountType: attribute(key: "_sb_discount_type") {
+        value
+      }
+      discountValue: attribute(key: "_sb_discount_value") {
+        value
+      }
+      minProducts: attribute(key: "_sb_min_products") {
+        value
+      }
+      maxAmount: attribute(key: "_sb_max_discount") {
+        value
+      }
+      bundleTitle: attribute(key: "_sb_bundle_title") {
+        value
+      }
+    }
+  }
+  discount {
+    discountClasses
+  }
+}

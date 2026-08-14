@@ -1,0 +1,212 @@
+// Prisma schema for Smart Bundle – MySQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?   @db.Text
+  expires             DateTime?
+  accessToken         String    @db.Text
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?   @db.Text
+  refreshTokenExpires DateTime?
+
+  @@map("session")
+}
+
+enum BundleStatus {
+  Active
+  Disabled
+}
+
+model BundleGroup {
+  id          String           @id @default(cuid())
+  shop        String
+  title       String
+  description String?          @db.Text
+  status      BundleStatus     @default(Active)
+  /// When true, bundle discount is calculated on the storefront for selected products
+  discountEnabled     Boolean  @default(false) @map("discount_enabled")
+  /// percentage | fixed
+  discountType        String   @default("percentage") @map("discount_type") @db.VarChar(20)
+  discountValue       Decimal  @default(0) @map("discount_value") @db.Decimal(10, 2)
+  /// Optional: only apply discount when at least this many products are selected
+  discountMinProducts Int?     @map("discount_min_products")
+  /// Optional cap on the discount amount (currency units)
+  discountMaxAmount   Decimal? @map("discount_max_amount") @db.Decimal(10, 2)
+  showSavingsBadge    Boolean  @default(true) @map("show_savings_badge")
+  /// metafield | manual — how this group is attached to product pages
+  assignmentMethod    String   @default("metafield") @map("assignment_method") @db.VarChar(20)
+  /// When false, storefront will not display this bundle via any assignment path
+  displayEnabled      Boolean  @default(true) @map("display_enabled")
+  /// Lower number wins when a product is assigned to multiple manual groups
+  displayPriority     Int      @default(100) @map("display_priority")
+  /// Where this group may appear on the storefront
+  showOnProductPage   Boolean  @default(true) @map("show_on_product_page")
+  showOnHomepage      Boolean  @default(false) @map("show_on_homepage")
+  showOnCustomPage    Boolean  @default(true) @map("show_on_custom_page")
+  /// Lower number = earlier on homepage multi-bundle list
+  homepageSortOrder   Int      @default(100) @map("homepage_sort_order")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  products    BundleProduct[]
+  displayProducts BundleDisplayProduct[]
+
+  @@index([shop])
+  @@index([shop, status])
+  @@index([shop, title])
+  @@index([shop, assignmentMethod])
+  @@index([shop, showOnHomepage])
+  @@map("bundle_groups")
+}
+
+model BundleProduct {
+  id                String      @id @default(cuid())
+  bundleGroupId     String      @map("bundle_group_id")
+  shopifyProductId  String      @map("shopify_product_id")
+  shopifyVariantId  String      @map("shopify_variant_id")
+  productTitle      String?     @map("product_title")
+  variantTitle      String?     @map("variant_title")
+  productImage      String?     @map("product_image") @db.Text
+  price             String?
+  compareAtPrice    String?     @map("compare_at_price")
+  inventoryQuantity Int?        @map("inventory_quantity")
+  defaultQuantity   Int         @default(1) @map("default_quantity")
+  sortOrder         Int         @default(0) @map("sort_order")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+  bundleGroup       BundleGroup @relation(fields: [bundleGroupId], references: [id], onDelete: Cascade)
+
+  @@unique([bundleGroupId, shopifyProductId, shopifyVariantId])
+  @@index([bundleGroupId])
+  @@map("bundle_products")
+}
+
+/// Products that should show this Bundle Group on their PDP (manual assignment).
+/// Independent of BundleProduct membership (items inside the widget).
+model BundleDisplayProduct {
+  id               String      @id @default(cuid())
+  shop             String
+  bundleGroupId    String      @map("bundle_group_id")
+  shopifyProductId String      @map("shopify_product_id")
+  productTitle     String?     @map("product_title")
+  productHandle    String?     @map("product_handle")
+  productImage     String?     @map("product_image") @db.Text
+  /// Lower number = higher priority when multiple groups claim the same product
+  priority         Int         @default(100)
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+  bundleGroup      BundleGroup @relation(fields: [bundleGroupId], references: [id], onDelete: Cascade)
+
+  @@unique([bundleGroupId, shopifyProductId])
+  @@index([shop])
+  @@index([shop, shopifyProductId])
+  @@index([bundleGroupId])
+  @@map("bundle_display_products")
+}
+
+enum PlanCode {
+  FREE
+  GROWTH
+  PROFESSIONAL
+}
+
+enum BillingCycle {
+  NONE
+  EVERY_30_DAYS
+  ANNUAL
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  DECLINED
+  EXPIRED
+  FROZEN
+  PENDING
+  PENDING_CANCELLATION
+  RESTRICTED
+}
+
+/// Per-shop Smart Bundle subscription and entitlement snapshot.
+model ShopSubscription {
+  id                    String             @id @default(cuid())
+  shop                  String             @unique
+  planCode              PlanCode           @default(FREE) @map("plan_code")
+  status                SubscriptionStatus @default(RESTRICTED)
+  billingCycle          BillingCycle       @default(NONE) @map("billing_cycle")
+  priceAmount           Decimal?           @map("price_amount") @db.Decimal(10, 2)
+  currencyCode          String             @default("USD") @map("currency_code")
+  shopifySubscriptionId String?            @map("shopify_subscription_id") @db.Text
+  subscriptionName      String?            @map("subscription_name")
+  isTest                Boolean            @default(false) @map("is_test")
+  currentPeriodEnd      DateTime?          @map("current_period_end")
+  cancelledAt           DateTime?          @map("cancelled_at")
+  shopPlanName          String?            @map("shop_plan_name")
+  isDevelopmentStore    Boolean            @default(false) @map("is_development_store")
+  isShopifyPlus         Boolean            @default(false) @map("is_shopify_plus")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([planCode])
+  @@map("shop_subscriptions")
+}
+
+/// Shop-level default widget configuration (layout + customizations).
+/// Theme editor block settings override these when present on the storefront root.
+model ShopWidgetSettings {
+  id                  String   @id @default(cuid())
+  shop                String   @unique
+  layout              String   @default("compact") // full | compact
+  enabled             Boolean  @default(true)
+  position            String   @default("below_atc") // above_atc | below_atc | app_block
+  bundleTitle         String?  @map("bundle_title")
+  bundleDescription   String?  @map("bundle_description") @db.Text
+  buttonText          String   @default("Add Bundle to Cart") @map("button_text")
+  addToBundleText     String   @default("Add to Bundle") @map("add_to_bundle_text")
+  addedToBundleText   String   @default("Added to Bundle") @map("added_to_bundle_text")
+  outOfStockText      String   @default("Out of Stock") @map("out_of_stock_text")
+  showImages          Boolean  @default(true) @map("show_images")
+  showPrices          Boolean  @default(true) @map("show_prices")
+  showCompare         Boolean  @default(true) @map("show_compare")
+  showSavings         Boolean  @default(true) @map("show_savings")
+  showQty             Boolean  @default(true) @map("show_qty")
+  showVariants        Boolean  @default(true) @map("show_variants")
+  showStock           Boolean  @default(true) @map("show_stock")
+  showSummary         Boolean  @default(true) @map("show_summary")
+  showBundleTitle     Boolean  @default(true) @map("show_bundle_title")
+  showProgress        Boolean  @default(true) @map("show_progress")
+  progressMinItems    Int      @default(3) @map("progress_min_items")
+  progressMessage     String   @default("Add at least {count} products and save more.") @map("progress_message")
+  buttonColor         String   @default("#121212") @map("button_color")
+  buttonTextColor     String   @default("#FFFFFF") @map("button_text_color")
+  backgroundColor     String   @default("#FFFFFF") @map("background_color")
+  textColor           String   @default("#121212") @map("text_color")
+  accentColor         String   @default("#0A7B45") @map("accent_color")
+  borderRadius        Int      @default(12) @map("border_radius")
+  fontSize            Int      @default(14) @map("font_size")
+  spacing             Int      @default(16)
+  customCss           String?  @map("custom_css") @db.Text
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@map("shop_widget_settings")
+}

@@ -1,0 +1,361 @@
+{% comment %}
+  App embed – auto-inject Smart Bundle near Add to Cart.
+  Prefer either this embed OR the app block, not both, so only one widget layout is shown.
+{% endcomment %}
+{{ 'smart-bundle.css' | asset_url | stylesheet_tag }}
+
+{% if template.name == 'product' and product %}
+  {% liquid
+    assign enable_widget = block.settings.enable_widget
+    assign position = block.settings.widget_position
+    assign layout = block.settings.widget_layout
+    assign product_snapshot = product.metafields.smart_bundle.bundle_data.value
+    if product_snapshot == blank
+      assign product_snapshot = product.metafields.smart_bundle.bundle_data
+    endif
+    assign shop_catalog = shop.metafields.smart_bundle.catalog.value
+    if shop_catalog == blank
+      assign shop_catalog = shop.metafields.smart_bundle.catalog
+    endif
+    assign display_map = shop.metafields.smart_bundle.display_map.value
+    if display_map == blank
+      assign display_map = shop.metafields.smart_bundle.display_map
+    endif
+
+    assign bundle_id = blank
+    assign map_entry = blank
+    if display_map != blank
+      assign map_entry = display_map[product.id]
+      if map_entry == blank
+        assign pid_key = product.id | append: ''
+        assign map_entry = display_map[pid_key]
+      endif
+    endif
+    if map_entry != blank
+      if map_entry.bundleId != blank
+        assign bundle_id = map_entry.bundleId | strip | append: ''
+      elsif map_entry.bundle_id != blank
+        assign bundle_id = map_entry.bundle_id | strip | append: ''
+      else
+        assign bundle_id = map_entry | strip | append: ''
+      endif
+    else
+      assign bundle_id = product.metafields.smart_bundle.bundle_group.value | default: product.metafields.smart_bundle.bundle_group
+      if bundle_id != blank
+        assign bundle_id = bundle_id | strip | append: ''
+      endif
+    endif
+  %}
+
+  {% if enable_widget %}
+    <div
+      id="smart-bundle-embed-{{ block.id }}"
+      class="smart-bundle smart-bundle--{{ layout }} smart-bundle--embed smart-bundle--{{ position }}"
+      data-smart-bundle
+      data-bundle-id="{{ bundle_id | escape }}"
+      data-product-id="{{ product.id }}"
+      data-display-context="product"
+      data-proxy-url="/apps/smart-bundle/bundle"
+      data-currency="{{ cart.currency.iso_code | default: shop.currency }}"
+      data-money-format="{{ shop.money_format | escape }}"
+      data-layout="{{ layout }}"
+      data-show-images="{{ block.settings.show_images }}"
+      data-show-prices="{{ block.settings.show_prices }}"
+      data-show-compare="{{ block.settings.show_compare }}"
+      data-show-savings="{{ block.settings.show_savings }}"
+      data-show-qty="{{ block.settings.show_qty }}"
+      data-show-variants="{{ block.settings.show_variants }}"
+      data-show-stock="{{ block.settings.show_stock }}"
+      data-show-summary="{{ block.settings.show_summary }}"
+      data-show-bundle-title="{{ block.settings.show_bundle_title }}"
+      data-show-progress="{{ block.settings.show_progress }}"
+      data-progress-min="{{ block.settings.progress_min }}"
+      data-progress-message="{{ block.settings.progress_message | escape }}"
+      data-bundle-title="{{ block.settings.bundle_title | escape }}"
+      data-bundle-description="{{ block.settings.bundle_description | escape }}"
+      data-button-text="{{ block.settings.button_text | escape }}"
+      data-add-to-bundle-text="{{ block.settings.add_to_bundle_text | escape }}"
+      data-added-to-bundle-text="{{ block.settings.added_to_bundle_text | escape }}"
+      data-out-of-stock-text="{{ block.settings.out_of_stock_text | escape }}"
+      data-position="{{ position }}"
+      style="
+        --sb-btn-bg: {{ block.settings.button_color }};
+        --sb-btn-text: {{ block.settings.button_text_color }};
+        --sb-bg: {{ block.settings.background_color }};
+        --sb-radius: {{ block.settings.border_radius }}px;
+        --sb-font-size: {{ block.settings.font_size }}px;
+        --sb-spacing: {{ block.settings.spacing }}px;
+        --sb-text: {{ block.settings.text_color }};
+        --sb-accent: {{ block.settings.accent_color }};
+      "
+      {{ block.shopify_attributes }}
+    >
+      <script type="application/json" data-sb-embedded>
+{
+  "bundleId": {% if bundle_id != blank %}{{ bundle_id | json }}{% else %}null{% endif %},
+  "productId": {{ product.id | json }},
+  "bundle": {% if product_snapshot != blank %}{{ product_snapshot | json }}{% else %}null{% endif %},
+  "catalog": {% if shop_catalog != blank %}{{ shop_catalog | json }}{% else %}null{% endif %},
+  "displayMap": {% if display_map != blank %}{{ display_map | json }}{% else %}null{% endif %}
+}
+      </script>
+      {% if block.settings.custom_css != blank %}
+        <style data-sb-custom-css>
+          {{ block.settings.custom_css }}
+        </style>
+      {% endif %}
+      <div class="smart-bundle__loading" data-sb-loading>
+        <div class="smart-bundle__spinner" aria-hidden="true"></div>
+        <span>Loading bundle…</span>
+      </div>
+      <div class="smart-bundle__content" data-sb-content hidden></div>
+      <div class="smart-bundle__error" data-sb-error hidden></div>
+      <div class="smart-bundle__toast" data-sb-toast hidden role="status"></div>
+    </div>
+
+    <script>
+      (function () {
+        var root = document.getElementById("smart-bundle-embed-{{ block.id }}");
+        if (!root || root.dataset.positioned === "1") return;
+        var position = root.getAttribute("data-position") || "below_atc";
+        if (position === "app_block") {
+          root.dataset.positioned = "1";
+          return;
+        }
+        var form =
+          document.querySelector('form[action*="/cart/add"]') ||
+          document.querySelector("product-form form") ||
+          document.querySelector('[data-type="add-to-cart-form"]');
+        if (!form) return;
+        var target = form.closest("product-form") || form.parentElement || form;
+        if (position === "above_atc") {
+          target.parentNode.insertBefore(root, target);
+        } else if (position === "below_atc") {
+          if (target.nextSibling) {
+            target.parentNode.insertBefore(root, target.nextSibling);
+          } else {
+            target.parentNode.appendChild(root);
+          }
+        }
+        root.dataset.positioned = "1";
+        if (window.SmartBundleBoot) {
+          try { window.SmartBundleBoot(); } catch (e) {}
+        }
+      })();
+    </script>
+  {% endif %}
+{% endif %}
+
+{% schema %}
+{
+  "name": "Smart Bundle (Auto)",
+  "target": "body",
+  "javascript": "smart-bundle-boot.js",
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "enable_widget",
+      "label": "Enable widget",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "widget_layout",
+      "label": "Widget layout",
+      "info": "Full Width Builder: product cards left + Bundle Contents sidebar. Compact: list. Prefer the product App Block for precise placement.",
+      "options": [
+        { "value": "full", "label": "Full Width Bundle Builder" },
+        { "value": "compact", "label": "Compact Bundle List" }
+      ],
+      "default": "compact"
+    },
+    {
+      "type": "select",
+      "id": "widget_position",
+      "label": "Widget position",
+      "options": [
+        { "value": "above_atc", "label": "Before Add to Cart" },
+        { "value": "below_atc", "label": "After Add to Cart" },
+        { "value": "app_block", "label": "In place (no reposition)" }
+      ],
+      "default": "below_atc"
+    },
+    {
+      "type": "text",
+      "id": "bundle_title",
+      "label": "Bundle title",
+      "info": "Centered above the product grid. Leave blank to use the bundle group name."
+    },
+    {
+      "type": "textarea",
+      "id": "bundle_description",
+      "label": "Description override",
+      "info": "Optional text under Bundle Contents in the sidebar."
+    },
+    {
+      "type": "text",
+      "id": "button_text",
+      "label": "Add to cart button text",
+      "default": "Add to Cart"
+    },
+    {
+      "type": "text",
+      "id": "add_to_bundle_text",
+      "label": "Add to bundle (builder cards)",
+      "default": "Add to Bundle"
+    },
+    {
+      "type": "text",
+      "id": "added_to_bundle_text",
+      "label": "Added state (builder cards)",
+      "default": "Added to Bundle"
+    },
+    {
+      "type": "text",
+      "id": "out_of_stock_text",
+      "label": "Out of stock label",
+      "default": "Out of Stock"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_images",
+      "label": "Show product images",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_prices",
+      "label": "Show product prices",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_compare",
+      "label": "Show compare-at prices",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_savings",
+      "label": "Show total savings",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_qty",
+      "label": "Show quantity selector",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_variants",
+      "label": "Show variant selector",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "show_stock",
+      "label": "Show stock status",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_summary",
+      "label": "Show bundle summary / totals",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_bundle_title",
+      "label": "Show bundle title (centered above products)",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_progress",
+      "label": "Show bundle progress (full layout)",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "progress_min",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "label": "Progress: products needed",
+      "default": 3
+    },
+    {
+      "type": "text",
+      "id": "progress_message",
+      "label": "Progress message",
+      "default": "Add at least {count} products and save more."
+    },
+    {
+      "type": "color",
+      "id": "button_color",
+      "label": "Button color",
+      "default": "#121212"
+    },
+    {
+      "type": "color",
+      "id": "button_text_color",
+      "label": "Button text color",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Background color",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Text color",
+      "default": "#121212"
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "Savings accent color",
+      "default": "#0A7B45"
+    },
+    {
+      "type": "range",
+      "id": "border_radius",
+      "min": 0,
+      "max": 28,
+      "step": 1,
+      "unit": "px",
+      "label": "Border radius",
+      "default": 12
+    },
+    {
+      "type": "range",
+      "id": "font_size",
+      "min": 12,
+      "max": 20,
+      "step": 1,
+      "unit": "px",
+      "label": "Typography size",
+      "default": 14
+    },
+    {
+      "type": "range",
+      "id": "spacing",
+      "min": 8,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "label": "Spacing",
+      "default": 16
+    },
+    {
+      "type": "textarea",
+      "id": "custom_css",
+      "label": "Custom CSS (optional)"
+    }
+  ]
+}
+{% endschema %}

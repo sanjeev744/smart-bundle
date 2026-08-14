@@ -1,0 +1,331 @@
+{% comment %}
+  Custom Page Bundle – pick any Bundle Group and place on home, pages, collections,
+  blogs, articles, or products. Multiple instances supported.
+{% endcomment %}
+{{ 'smart-bundle.css' | asset_url | stylesheet_tag }}
+
+{% liquid
+  assign enable = block.settings.enable_widget
+  assign layout = block.settings.widget_layout
+  assign bundle_id = block.settings.bundle_group_id | strip
+  assign shop_catalog = shop.metafields.smart_bundle.catalog.value
+  if shop_catalog == blank
+    assign shop_catalog = shop.metafields.smart_bundle.catalog
+  endif
+  assign bundle_options = shop.metafields.smart_bundle.bundle_options.value
+  if bundle_options == blank
+    assign bundle_options = shop.metafields.smart_bundle.bundle_options
+  endif
+  assign pad_y = block.settings.padding_y
+  assign pad_x = block.settings.padding_x
+  assign margin_y = block.settings.margin_y
+%}
+
+{% if enable %}
+  <div
+    id="smart-bundle-page-{{ block.id }}"
+    class="smart-bundle smart-bundle--{{ layout }} smart-bundle--page smart-bundle--custom"
+    data-smart-bundle
+    data-bundle-id="{{ bundle_id | escape }}"
+    data-display-context="custom"
+    data-proxy-url="/apps/smart-bundle/bundle"
+    data-currency="{{ cart.currency.iso_code | default: shop.currency }}"
+    data-money-format="{{ shop.money_format | escape }}"
+    data-layout="{{ layout }}"
+    data-show-images="{{ block.settings.show_images }}"
+    data-show-prices="{{ block.settings.show_prices }}"
+    data-show-compare="{{ block.settings.show_compare }}"
+    data-show-savings="{{ block.settings.show_savings }}"
+    data-show-qty="{{ block.settings.show_qty }}"
+    data-show-variants="{{ block.settings.show_variants }}"
+    data-show-stock="{{ block.settings.show_stock }}"
+    data-show-summary="{{ block.settings.show_summary }}"
+    data-show-bundle-title="{{ block.settings.show_bundle_title }}"
+    data-show-description="{{ block.settings.show_description }}"
+    data-show-progress="{{ block.settings.show_progress }}"
+    data-progress-min="{{ block.settings.progress_min }}"
+    data-bundle-title="{{ block.settings.bundle_title | escape }}"
+    data-bundle-description="{{ block.settings.bundle_description | escape }}"
+    data-button-text="{{ block.settings.button_text | escape }}"
+    data-add-to-bundle-text="{{ block.settings.add_to_bundle_text | escape }}"
+    data-added-to-bundle-text="{{ block.settings.added_to_bundle_text | escape }}"
+    data-out-of-stock-text="{{ block.settings.out_of_stock_text | escape }}"
+    style="
+      --sb-btn-bg: {{ block.settings.button_color }};
+      --sb-btn-text: {{ block.settings.button_text_color }};
+      --sb-bg: {{ block.settings.background_color }};
+      --sb-radius: {{ block.settings.border_radius }}px;
+      --sb-font-size: {{ block.settings.font_size }}px;
+      --sb-spacing: {{ block.settings.spacing }}px;
+      --sb-text: {{ block.settings.text_color }};
+      --sb-accent: {{ block.settings.accent_color }};
+      padding: {{ pad_y }}px {{ pad_x }}px;
+      margin: {{ margin_y }}px 0;
+    "
+    {{ block.shopify_attributes }}
+  >
+    <script type="application/json" data-sb-embedded>
+{
+  "bundleId": {% if bundle_id != blank %}{{ bundle_id | json }}{% else %}null{% endif %},
+  "context": "custom",
+  "catalog": {% if shop_catalog != blank %}{{ shop_catalog | json }}{% else %}null{% endif %},
+  "bundleOptions": {% if bundle_options != blank %}{{ bundle_options | json }}{% else %}null{% endif %}
+}
+    </script>
+    {% if block.settings.custom_css != blank %}
+      <style data-sb-custom-css>
+        {{ block.settings.custom_css }}
+      </style>
+    {% endif %}
+    {% if bundle_id == blank and request.design_mode %}
+      <div class="smart-bundle-home__empty" style="padding:1.5rem;border:1px dashed #ccc;border-radius:12px;text-align:center;color:#666;">
+        Enter a Bundle Group ID from Smart Bundle (Display on products). Enable <strong>Custom page</strong> for that group, Save, then open the app to publish.
+      </div>
+    {% else %}
+      <div class="smart-bundle__loading" data-sb-loading>
+        <div class="smart-bundle__spinner" aria-hidden="true"></div>
+        <span>Loading bundle…</span>
+      </div>
+      <div class="smart-bundle__content" data-sb-content hidden></div>
+      <div class="smart-bundle__error" data-sb-error hidden></div>
+      <div class="smart-bundle__toast" data-sb-toast hidden role="status"></div>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Custom Page Bundle",
+  "target": "section",
+  "javascript": "smart-bundle-boot.js",
+  "templates": ["index", "page", "collection", "blog", "article", "product", "cart", "search", "list-collections"],
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "enable_widget",
+      "label": "Enable widget",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "bundle_group_id",
+      "label": "Bundle Group ID",
+      "info": "Copy from Smart Bundle app (Bundle details / Display tab). Group must have Custom page enabled."
+    },
+    {
+      "type": "select",
+      "id": "widget_layout",
+      "label": "Widget layout",
+      "options": [
+        { "value": "full", "label": "Full Width Bundle Builder" },
+        { "value": "compact", "label": "Compact Bundle List" }
+      ],
+      "default": "full"
+    },
+    {
+      "type": "text",
+      "id": "bundle_title",
+      "label": "Bundle title override"
+    },
+    {
+      "type": "textarea",
+      "id": "bundle_description",
+      "label": "Description override"
+    },
+    {
+      "type": "text",
+      "id": "button_text",
+      "label": "Add to cart button text",
+      "default": "Add to Cart"
+    },
+    {
+      "type": "text",
+      "id": "add_to_bundle_text",
+      "label": "Add to bundle label",
+      "default": "Add to Bundle"
+    },
+    {
+      "type": "text",
+      "id": "added_to_bundle_text",
+      "label": "Added to bundle label",
+      "default": "Added to Bundle"
+    },
+    {
+      "type": "text",
+      "id": "out_of_stock_text",
+      "label": "Out of stock label",
+      "default": "Out of Stock"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_bundle_title",
+      "label": "Show bundle title",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_description",
+      "label": "Show description",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_images",
+      "label": "Show product images",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_prices",
+      "label": "Show prices",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_compare",
+      "label": "Show compare-at prices",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_savings",
+      "label": "Show savings",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_qty",
+      "label": "Show quantity selector",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_variants",
+      "label": "Show variants",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "show_stock",
+      "label": "Show stock status",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_summary",
+      "label": "Show totals / summary",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_progress",
+      "label": "Show progress (full builder)",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "progress_min",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "label": "Progress min products",
+      "default": 3
+    },
+    {
+      "type": "color",
+      "id": "button_color",
+      "label": "Button color",
+      "default": "#121212"
+    },
+    {
+      "type": "color",
+      "id": "button_text_color",
+      "label": "Button text color",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Background",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Text color",
+      "default": "#121212"
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "Accent color",
+      "default": "#0A7B45"
+    },
+    {
+      "type": "range",
+      "id": "border_radius",
+      "min": 0,
+      "max": 28,
+      "step": 1,
+      "unit": "px",
+      "label": "Border radius",
+      "default": 12
+    },
+    {
+      "type": "range",
+      "id": "font_size",
+      "min": 12,
+      "max": 20,
+      "step": 1,
+      "unit": "px",
+      "label": "Font size",
+      "default": 14
+    },
+    {
+      "type": "range",
+      "id": "spacing",
+      "min": 8,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "label": "Inner spacing",
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "padding_y",
+      "min": 0,
+      "max": 80,
+      "step": 4,
+      "unit": "px",
+      "label": "Padding vertical",
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "padding_x",
+      "min": 0,
+      "max": 80,
+      "step": 4,
+      "unit": "px",
+      "label": "Padding horizontal",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "margin_y",
+      "min": 0,
+      "max": 80,
+      "step": 4,
+      "unit": "px",
+      "label": "Margin vertical",
+      "default": 0
+    },
+    {
+      "type": "textarea",
+      "id": "custom_css",
+      "label": "Custom CSS"
+    }
+  ]
+}
+{% endschema %}
